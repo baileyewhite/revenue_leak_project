@@ -39,8 +39,16 @@ def ensure_path_inside_directory(path, parent_directory):
     return resolved_path
 
 
-def safe_output_path(file_name):
+def safe_output_path(file_name, output_dir=None):
     file_name = Path(file_name).name
-    output_path = config.OUTPUT_DIR / file_name
 
-    return ensure_path_inside_directory(output_path, config.OUTPUT_DIR)
+    if output_dir is None:
+        output_dir = config.OUTPUT_DIR
+    else:
+        output_dir = Path(output_dir)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    output_path = output_dir / file_name
+
+    return ensure_path_inside_directory(output_path, output_dir)

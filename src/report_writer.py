@@ -4,7 +4,7 @@ import csv
 import json
 from path_utils import safe_output_path
 
-def write_report_to_csv(report, category_type):
+def write_report_to_csv(report, category_type, output_dir=None):
     # Generates a CSV report of the list of patients and their info that applied to category
     headers = [
         "Patient ID",
@@ -19,7 +19,7 @@ def write_report_to_csv(report, category_type):
         "Risk Level"]
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    output_path = safe_output_path(f"{category_type}.csv")
+    output_path = safe_output_path(f"{category_type}.csv", output_dir=output_dir)
 
     with open(output_path, 'w', newline='', encoding = "utf-8") as csvfile:
         writer = csv.DictWriter(csvfile, fieldnames=headers)
@@ -41,10 +41,10 @@ def write_report_to_csv(report, category_type):
                 })
     return output_path
 
-def write_combined_report_to_csv(reports_by_category):
+def write_combined_report_to_csv(reports_by_category, output_dir=None):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    output_path = safe_output_path("combined_revenue_leak_report.csv")
+    output_path = safe_output_path("combined_revenue_leak_report.csv", output_dir=output_dir)
 
     fieldnames = [
         "category_type",
@@ -95,7 +95,7 @@ def write_combined_report_to_csv(reports_by_category):
 
     return output_path
 
-def write_validation_errors_to_csv(validation_errors):
+def write_validation_errors_to_csv(validation_errors, output_dir=None):
     headers = [
         "row_number",
         "field_name",
@@ -103,7 +103,7 @@ def write_validation_errors_to_csv(validation_errors):
         "message",]
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    output_path = safe_output_path("validation_errors.csv")
+    output_path = safe_output_path("validation_errors.csv", output_dir=output_dir)
 
     with open(output_path, 'w', newline='', encoding="utf-8") as csvfile:
         writer = csv.DictWriter(csvfile, fieldnames=headers)
@@ -112,9 +112,9 @@ def write_validation_errors_to_csv(validation_errors):
 
     return output_path
 
-def write_executive_summary(summary_lines):
+def write_executive_summary(summary_lines, output_dir=None):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    output_path = safe_output_path("executive_summary.txt")
+    output_path = safe_output_path("executive_summary.txt", output_dir=output_dir)
 
     with open(output_path, 'w', encoding="utf-8") as file:
         for line in summary_lines:
@@ -122,10 +122,10 @@ def write_executive_summary(summary_lines):
 
     return output_path
 
-def write_run_metadata(metadata):
+def write_run_metadata(metadata, output_dir=None):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    output_path = safe_output_path("run_metadata.json")
+    output_path = safe_output_path("run_metadata.json", output_dir=output_dir)
 
     with open(output_path, "w", encoding="utf-8") as file:
         json.dump(metadata, file, indent=2, default=str)

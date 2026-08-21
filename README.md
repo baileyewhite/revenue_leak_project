@@ -2,7 +2,7 @@
 
 This is a Python project that reads synthetic dental claims data and identifies possible revenue leaks that may need follow-up.
 
-The script analyzes sample patient and claim data, generates category-specific CSV reports, and prints a business-style summary to the terminal.
+The tool analyzes sample patient and claim data, generates category-specific CSV reports, creates an executive summary, and provides a local Streamlit dashboard for reviewing current and historical analysis runs.
 
 This repository includes AI-generated synthetic sample CSV files so the project can be tested without using real patient or claims data.
 
@@ -39,10 +39,22 @@ Revenue Leak Detector is designed to help identify dental claims and patient bal
 - Provides user-friendly error handling for missing files, missing columns, invalid dates, and invalid money values
 - Includes automated testing for full workflow, data loading, revenue leak logic, recommended actions, trend comparison, breakdown summaries, identifier masking, and summary calculations
 - Includes a local Streamlit dashboard with CSV upload, optional comparison upload, identifier masking toggle, summary metrics, report tabs, validation results, combined report preview, and downloadable outputs
+- Timestamped run history for preserving previous analysis outputs
+- Saved input snapshots for reproducible historical comparisons
+- Previous-run comparison option in the dashboard
+- Run History view for reviewing and downloading past reports
+
 
 ## Local Dashboard
 
 The project includes a local Streamlit dashboard.
+
+The dashboard supports two main views:
+
+- **New Analysis** — upload or select input files, adjust rule settings, run the analysis, view charts, review the action worklist, and download reports.
+- **Run History** — review previous analysis runs, open prior executive summaries, search historical runs, and download past reports.
+
+The comparison options include using the included sample comparison file, uploading a comparison CSV, or comparing the current run against a previous saved run.
 
 The dashboard allows a user to:
 
@@ -93,6 +105,22 @@ The script can recognize multiple possible header names for required CSV fields.
 
 This makes the tool more flexible for CSV files that use different naming conventions.
 
+## Run History
+
+Each analysis run is saved to a timestamped folder under `output/runs/`. This prevents reports from being overwritten and allows previous analyses to be reviewed later.
+
+Each run folder may include:
+
+- `source_input.csv` — a saved snapshot of the input file used for that run
+- `source_compare.csv` — a saved snapshot of the comparison file, when provided
+- `executive_summary.txt`
+- `combined_revenue_leak_report.csv`
+- category-specific CSV reports
+- `validation_errors.csv`, when validation issues are found
+- `run_metadata.json`
+
+The dashboard includes a Run History view where previous runs can be reviewed, searched, opened, and downloaded.
+
 ## Trend Comparison Summary
 
 When run in comparison mode, the tool compares two CSV files and summarizes changes in flagged claims and revenue risk exposure.
@@ -100,6 +128,22 @@ When run in comparison mode, the tool compares two CSV files and summarizes chan
 There will be a trend comparison summary added to the executive summary along with the total summary of the input file.
 
 The trend comparison summary compares the input file against another CSV file and shows new flagged claims, resolved claims, revenue risk increases, revenue risk decreases, and net change in revenue risk exposure.
+
+## Previous-Run Comparison
+
+The dashboard can compare a new analysis against a previous saved run.
+
+When this option is selected, the app uses the previous run’s saved `source_input.csv` snapshot as the comparison file. This avoids requiring the user to manually download and re-upload an older report.
+
+This feature is intended for comparing one claims export against a prior claims export to identify:
+
+- newly flagged claims
+- resolved claims
+- increases in revenue at risk
+- decreases in revenue at risk
+- net change in revenue risk exposure
+
+> Note: Previous-run comparison requires a saved `source_input.csv` snapshot. Runs created before input snapshots were added may appear in Run History but may not be available as comparison options.
 
 ## Breakdown Summary
 
@@ -117,7 +161,7 @@ It shows the most common recommended action, the largest single claim at risk, a
 
 ## Validation Report
 
-If the input CSV contains invalid rows, the script creates a `validation_errors.csv` file in the `output/` folder.
+If the input CSV contains invalid rows, the script creates a `validation_errors.csv` file in the current run’s timestamped output folder.
 
 The validation report includes the row number, field name, invalid value, and error message. Invalid rows are skipped, and revenue reports are generated using the valid rows only.
 
@@ -155,19 +199,29 @@ Risk levels currently include:
 
 ```text
 revenue_leak_project/
+  app.py
+  README.md
+  pytest.ini
+  requirements.txt
   data/
     sample_dental_claims.csv
     sample_dental_claims_2.csv
   docs/
-    images/
-        combined_report_preview.png
-        dashboard_charts.png
-        dashboard_executive_summary.png
-        dashboard_upload.png
-        downloads_tabs.png
     example_executive_summary.md
+    images/
+      combined_report_preview.png
+      dashboard_charts.png
+      dashboard_executive_summary.png
+      dashboard_upload.png
+      downloads_tabs.png
   output/
-    generated report files
+    runs/
+      <run_id>/
+        source_input.csv
+        source_compare.csv
+        executive_summary.txt
+        combined_revenue_leak_report.csv
+        run_metadata.json
   src/
     action_plan.py
     action_recommendations.py
@@ -180,6 +234,7 @@ revenue_leak_project/
     path_utils.py
     report_writer.py
     rules.py
+    run_history.py
     summary.py
     trend_comparison.py
     workflow.py
@@ -197,11 +252,6 @@ revenue_leak_project/
   user_config/
     rules.json
     run_config.json
-  app.py
-  pytest.ini
-  README.md
-  requirements.txt
-```
 
 ## How to Run
 
@@ -235,7 +285,7 @@ To run with a different configuration file:
 python src/main.py --config user_config/run_config.json
 ```
 
-- The script will print a business report summary to the terminal and create multiple category-specific CSV and text outputs in the `output/` folder.
+- The script will print a business report summary to the terminal and create multiple CSV, text, and metadata outputs in a timestamped folder under `output/runs/`.
 
 To run the local dashboard:
 
@@ -268,15 +318,21 @@ Command-line arguments can override these defaults for a single run.
 
 ## Generated Outputs
 
-The script creates several files in the `output/` folder:
+Each analysis run creates a timestamped folder under `output/runs/` so previous reports are preserved instead of overwritten.
 
+A typical run folder may include:
+
+- `source_input.csv`, which saves a snapshot of the input file used for the run
+- `source_compare.csv`, which saves a snapshot of the comparison file when one is provided
 - Category-specific CSV reports for each revenue leak type
 - `combined_revenue_leak_report.csv`, which combines all flagged claims into one file
 - `validation_errors.csv`, which lists invalid rows that were skipped
-- `executive_summary.txt`, which saves the terminal summary in a business-readable text file
-- `run_metadata.json`, which records run date, input file, validation counts, masking mode, and reports created
+- `executive_summary.txt`, which saves the analysis summary in a business-readable text file
+- `run_metadata.json`, which records run timestamp, input file, comparison file, validation counts, masking mode, rule settings, output folder, and reports created
 
-The local dashboard provides download buttons for all generated reports, including category-specific CSV reports, the combined report, validation report, executive summary, and run metadata file when available.
+The local dashboard provides download buttons for the current run’s generated reports, including category-specific CSV reports, the combined report, validation report, executive summary, and run metadata file when available.
+
+The dashboard also includes a Run History view where previous runs can be reviewed, searched, opened, and downloaded.
 
 See [`docs/example_executive_summary.md`](docs/example_executive_summary.md) for an example executive summary.
 
@@ -365,10 +421,11 @@ Optional identifier masking mode masks patient and claim identifiers in generate
 
 Planned improvements:
 
-- Add more detailed risk scoring rules
-- Add dashboard charts and filtering for risk level, payer, provider, and procedure
-- Improve validation reporting for more data quality issues
-- Expand the local dashboard with charts, filters, and additional downloadable reports
+- Add rule presets such as conservative, standard, and aggressive follow-up settings
+- Add a data quality summary for missing fields, invalid values, and file-level issues
+- Add an export-all option for downloading a complete run folder as a ZIP file
+- Expand risk scoring rules with more configurable business logic
+- Improve dashboard usability for larger claim files
 
 ## Sample Data Notice
 

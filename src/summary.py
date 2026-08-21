@@ -48,7 +48,7 @@ def key_takeaways_summary(unique_claim_count, unique_total_revenue_risk):
     return lines
 
 ### MAIN GENERATOR ###
-def generate_all_reports(data, rules=None):
+def generate_all_reports(data, rules=None, output_dir=None):
     reports = []
     output_paths = []
     reports_by_category = []
@@ -64,7 +64,7 @@ def generate_all_reports(data, rules=None):
             rules
         )
 
-        output_path = write_report_to_csv(report, category["category_type"])
+        output_path = write_report_to_csv(report, category["category_type"], output_dir=output_dir)
 
         summary_line = category_summary(
             report,
@@ -82,7 +82,7 @@ def generate_all_reports(data, rules=None):
 
         output_paths.append(output_path)
 
-    combined_output_path = write_combined_report_to_csv(reports_by_category)
+    combined_output_path = write_combined_report_to_csv(reports_by_category, output_dir=output_dir)
     output_paths.append(combined_output_path)
 
     unique_claim_count, unique_total_exposure = calculate_unique_claim_exposure(reports)
@@ -116,7 +116,7 @@ def category_summary(report, statement, balance_field):
     claim_word = "claim" if claim_count == 1 else "claims"
     return f"{statement}: {claim_count} {claim_word} | ${total_owed:,.2f} | {risk_summary}"
 
-def total_summary(data, validation_errors, input_path=None, rules=None):
+def total_summary(data, validation_errors, input_path=None, rules=None, output_dir=None):
     summary_lines = []
 
     def add_line(line=""):
@@ -141,7 +141,7 @@ def total_summary(data, validation_errors, input_path=None, rules=None):
         add_line(f"{total_errors} error(s) were found.")
         add_line()
 
-    unique_claim_count, unique_total_revenue_risk, output_paths, category_summary_lines = generate_all_reports(data, rules=rules)
+    unique_claim_count, unique_total_revenue_risk, output_paths, category_summary_lines = generate_all_reports(data, rules=rules, output_dir=output_dir)
 
     for line in category_summary_lines:
         add_line(line)

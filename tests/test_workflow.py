@@ -5,18 +5,27 @@ import config
 import report_writer
 import summary as summary_module
 import workflow
+import run_history
 
 from workflow import run_revenue_leak_analysis
 
 
 def redirect_output_to_tmp(tmp_path, monkeypatch):
     output_dir = tmp_path / "output"
+    runs_dir = output_dir / "runs"
+
     output_dir.mkdir()
+    runs_dir.mkdir()
 
     monkeypatch.setattr(config, "OUTPUT_DIR", output_dir)
-    monkeypatch.setattr(report_writer, "OUTPUT_DIR", output_dir)
+    monkeypatch.setattr(config, "RUNS_DIR", runs_dir, raising=False)
+
+    monkeypatch.setattr(report_writer, "OUTPUT_DIR", output_dir, raising=False)
     monkeypatch.setattr(summary_module, "OUTPUT_DIR", output_dir, raising=False)
-    monkeypatch.setattr(workflow, "OUTPUT_DIR", output_dir)
+    monkeypatch.setattr(workflow, "OUTPUT_DIR", output_dir, raising=False)
+
+    monkeypatch.setattr(run_history.config, "OUTPUT_DIR", output_dir)
+    monkeypatch.setattr(run_history.config, "RUNS_DIR", runs_dir, raising=False)
 
     return output_dir
 
@@ -56,6 +65,15 @@ def test_workflow_creates_reports_summary_metadata_and_validation_file(tmp_path,
     )
 
     assert results["success"] is True
+
+    assert results["run_id"] is not None
+    assert results["run_dir"].exists()
+    assert results["run_dir"].parent.name == "runs"
+
+    assert results["executive_summary_path"].parent == results["run_dir"]
+    assert results["combined_report_path"].parent == results["run_dir"]
+    assert results["metadata_path"].parent == results["run_dir"]
+
     assert results["message"] == "Analysis complete."
 
     assert results["executive_summary_path"].exists()
@@ -94,7 +112,8 @@ def test_workflow_creates_reports_summary_metadata_and_validation_file(tmp_path,
     assert metadata["invalid_rows_skipped"] >= 1
     assert metadata["reports_created"] >= 1
 
-    assert results["combined_report_path"].parent == output_dir
+    assert results["combined_report_path"].parent == results["run_dir"]
+    assert results["run_dir"].parent.name == "runs"
 
 
 def test_workflow_with_comparison_adds_trend_summary_and_metadata(tmp_path, monkeypatch):

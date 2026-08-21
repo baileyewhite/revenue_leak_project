@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import datetime
 
 from config import OUTPUT_DIR
 from data_loader import read_csv_patient_data
@@ -18,7 +18,7 @@ from report_writer import (
     write_run_metadata,
     write_validation_errors_to_csv,
 )
-
+from run_history import create_run_output_dir, save_input_snapshot
 
 def get_summary_value(summary_lines, prefix):
     for line in summary_lines:
@@ -58,12 +58,18 @@ def build_run_metadata(
     compare_validation_errors,
     mask_identifiers,
     output_paths,
-    rules
+    rules,
+    run_id,
+    run_dir,
+    input_snapshot_path,
+    compare_snapshot_path,
 ):
     all_validation_errors = validation_errors + compare_validation_errors
 
     return {
-        "run_date": str(date.today()),
+        "run_id": run_id,
+        "run_dir": str(format_relative_path(run_dir)).replace("\\", "/"),
+        "run_timestamp": datetime.now().isoformat(timespec="seconds"),
         "input_file": str(format_relative_path(input_path)).replace("\\", "/"),
         "comparison_file": (
             str(format_relative_path(compare_path)).replace("\\", "/")
@@ -76,6 +82,12 @@ def build_run_metadata(
         "identifier_masking_enabled": mask_identifiers,
         "rules_used": rules,
         "reports_created": len(output_paths) + 2,
+        "input_snapshot_path": str(format_relative_path(input_snapshot_path)).replace("\\", "/"),
+        "comparison_snapshot_path": (
+            str(format_relative_path(compare_snapshot_path)).replace("\\", "/")
+            if compare_snapshot_path
+            else None
+        ),
     }
 
 
@@ -87,8 +99,25 @@ def run_revenue_leak_analysis(
 ):
     rules = merge_rules(rules)
 
+    run_id, run_dir = create_run_output_dir()
+
     input_path = normalize_path(input_path)
     compare_path = normalize_path(compare_path)
+
+    input_snapshot_path = save_input_snapshot(
+        input_path,
+        run_dir,
+        file_name="source_input.csv"
+    )
+
+    compare_snapshot_path = None
+
+    if compare_path:
+        compare_snapshot_path = save_input_snapshot(
+            compare_path,
+            run_dir,
+            file_name="source_compare.csv"
+        )
 
     patient_data, validation_errors = read_csv_patient_data(input_path)
 
@@ -122,10 +151,11 @@ def run_revenue_leak_analysis(
         patient_data,
         validation_errors,
         input_path=input_path,
-        rules=rules
+        rules=rules,
+        output_dir=run_dir,
     )
 
-    combined_report_path = OUTPUT_DIR / "combined_revenue_leak_report.csv"
+    combined_report_path = run_dir / "combined_revenue_leak_report.csv"
 
     action_plan_lines = generate_action_plan(combined_report_path)
     summary_lines.extend(action_plan_lines)
@@ -138,7 +168,10 @@ def run_revenue_leak_analysis(
 
     all_validation_errors = validation_errors + compare_validation_errors
 
-    validation_errors_path = None
+    validation_errors_path = write_validation_errors_to_csv(
+        all_validation_errors,
+        output_dir=run_dir
+    )
 
     if all_validation_errors:
         validation_errors_path = write_validation_errors_to_csv(all_validation_errors)
@@ -152,16 +185,20 @@ def run_revenue_leak_analysis(
         compare_validation_errors=compare_validation_errors,
         mask_identifiers=mask_identifiers,
         output_paths=output_paths,
-        rules=rules
+        rules=rules,
+        run_id=run_id,
+        run_dir=run_dir,
+        input_snapshot_path=input_snapshot_path,
+        compare_snapshot_path=compare_snapshot_path,
     )
 
-    metadata_path = write_run_metadata(metadata)
+    metadata_path = write_run_metadata(metadata, output_dir=run_dir)
     output_paths.append(metadata_path)
 
     report_path_lines = report_paths_summary(output_paths)
     summary_lines.extend(report_path_lines)
 
-    executive_summary_path = write_executive_summary(summary_lines)
+    executive_summary_path = write_executive_summary(summary_lines, output_dir=run_dir)
 
     total_claims_flagged = get_summary_value(
         summary_lines,
@@ -176,6 +213,8 @@ def run_revenue_leak_analysis(
     return {
         "success": True,
         "message": "Analysis complete.",
+        "run_id": run_id,
+        "run_dir": run_dir,
         "summary_lines": summary_lines,
         "output_paths": output_paths,
         "validation_errors": validation_errors,
@@ -185,7 +224,7 @@ def run_revenue_leak_analysis(
         "executive_summary_path": executive_summary_path,
         "metadata_path": metadata_path,
         "validation_errors_path": validation_errors_path,
-        "combined_report_path": OUTPUT_DIR / "combined_revenue_leak_report.csv",
+        "combined_report_path": combined_report_path,
         "total_claims_flagged": total_claims_flagged,
         "total_revenue_at_risk": total_revenue_at_risk,
         "total_validation_errors": len(all_validation_errors),

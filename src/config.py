@@ -11,6 +11,7 @@ SAMPLE_DATA_FILE = "sample_dental_claims.csv"
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = BASE_DIR / "data"
 OUTPUT_DIR = BASE_DIR / "output"
+RUNS_DIR = OUTPUT_DIR / "runs"
 
 CONFIG_DIR = BASE_DIR / "user_config"
 DEFAULT_RUN_CONFIG_PATH = CONFIG_DIR / "run_config.json"

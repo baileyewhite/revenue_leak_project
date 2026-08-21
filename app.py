@@ -9,6 +9,7 @@ sys.path.append(str(SRC_DIR))
 
 from path_utils import ensure_path_inside_directory
 from workflow import run_revenue_leak_analysis
+from run_history import list_run_history
 
 UPLOAD_DIR = BASE_DIR / "output" / "dashboard_uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -22,6 +23,7 @@ INPUT_UPLOAD = "Upload my own CSV"
 COMPARE_NONE = "No comparison file"
 COMPARE_SAMPLE = "Use included comparison sample"
 COMPARE_UPLOAD = "Upload comparison CSV"
+COMPARE_HISTORY = "Compare against previous run"
 
 def save_uploaded_file(uploaded_file, file_name):
     safe_file_name = Path(file_name).name
@@ -296,6 +298,118 @@ def build_action_worklist(combined_df):
 
     return worklist_df
 
+def render_run_history():
+    st.subheader("Run History")
+
+    run_history = list_run_history()
+
+    if not run_history:
+        st.info("No previous runs found.")
+        return
+
+    history_df = pd.DataFrame(run_history)
+
+    search_text = st.text_input(
+        "Search run history",
+        placeholder="Search run ID, input file, comparison file, timestamp...",
+        key="run_history_search"
+    )
+
+    if search_text:
+        searchable_columns = [
+            "run_id",
+            "run_timestamp",
+            "input_file",
+            "comparison_file",
+            "total_claims_flagged",
+            "total_revenue_at_risk",
+        ]
+
+        existing_searchable_columns = [
+            column
+            for column in searchable_columns
+            if column in history_df.columns
+        ]
+
+        search_mask = history_df[existing_searchable_columns].astype(str).apply(
+            lambda row: row.str.contains(
+                search_text,
+                case=False,
+                na=False
+            ).any(),
+            axis=1
+        )
+
+        history_df = history_df[search_mask]
+
+        run_history = [
+            run
+            for run in run_history
+            if run["run_id"] in set(history_df["run_id"])
+        ]
+
+    if history_df.empty:
+        st.info("No matching runs found.")
+        return
+
+    display_columns = [
+        "run_id",
+        "run_timestamp",
+        "input_file",
+        "comparison_file",
+        "total_claims_flagged",
+        "total_revenue_at_risk",
+        "validation_errors",
+        "identifier_masking_enabled",
+    ]
+
+    existing_display_columns = [
+        column
+        for column in display_columns
+        if column in history_df.columns
+    ]
+
+    st.dataframe(
+        history_df[existing_display_columns],
+        use_container_width=True
+    )
+
+    selected_run_id = st.selectbox(
+        "View previous run",
+        [run["run_id"] for run in run_history],
+        key="run_history_selected_run"
+    )
+
+    selected_run = next(
+        run
+        for run in run_history
+        if run["run_id"] == selected_run_id
+    )
+
+    run_dir = Path(selected_run["run_dir"])
+
+    if not run_dir.is_absolute():
+        run_dir = BASE_DIR / run_dir
+
+    executive_summary_path = run_dir / "executive_summary.txt"
+
+    if executive_summary_path.exists():
+        st.markdown("### Executive Summary")
+        st.text(executive_summary_path.read_text(encoding="utf-8"))
+
+    st.markdown("### Downloads")
+
+    if not run_dir.exists():
+        st.warning("Run folder was not found.")
+        return
+
+    for file_path in sorted(run_dir.iterdir()):
+        if file_path.is_file():
+            display_download_button(
+                file_path,
+                f"Download {file_path.name}"
+            )
+
 st.set_page_config(
     page_title="Revenue Leak Detector",
     layout="wide"
@@ -303,6 +417,20 @@ st.set_page_config(
 
 st.title("Revenue Leak Detector")
 st.write("Upload a dental claims CSV to identify possible revenue leaks.")
+
+main_view = st.segmented_control(
+    "Main view",
+    [
+        "New Analysis",
+        "Run History",
+    ],
+    default="New Analysis",
+    key="main_view"
+)
+
+if main_view == "Run History":
+    render_run_history()
+    st.stop()
 
 if "analysis_results" not in st.session_state:
     st.session_state.analysis_results = None
@@ -338,9 +466,49 @@ with st.sidebar:
             COMPARE_NONE,
             COMPARE_SAMPLE,
             COMPARE_UPLOAD,
+            COMPARE_HISTORY
         ],
         key="compare_source"
     )
+
+    selected_previous_run = None
+
+    if compare_source == COMPARE_HISTORY:
+        run_history = list_run_history()
+
+        runs_with_snapshots = [
+            run
+            for run in run_history
+            if run.get("input_snapshot_path")
+        ]
+
+        comparison_search_text = st.text_input(
+            "Search previous runs",
+            placeholder="Search run ID, input file, timestamp...",
+            key="comparison_previous_run_search"
+        )
+
+        if comparison_search_text:
+            runs_with_snapshots = [
+                run
+                for run in runs_with_snapshots
+                if comparison_search_text.lower() in str(run).lower()
+            ]
+
+        if not runs_with_snapshots:
+            st.info("No previous runs with saved input snapshots are available.")
+        else:
+            selected_run_id = st.selectbox(
+                "Previous run",
+                [run["run_id"] for run in runs_with_snapshots],
+                key="comparison_previous_run"
+            )
+
+            selected_previous_run = next(
+                run
+                for run in runs_with_snapshots
+                if run["run_id"] == selected_run_id
+            )
 
     compare_file = None
 
@@ -453,11 +621,17 @@ compare_ready = (
     or compare_file is not None
 )
 
+if compare_source == COMPARE_HISTORY:
+    compare_ready = selected_previous_run is not None
+
 if not input_ready:
     st.info("Choose the included sample data or upload an input CSV file to begin.")
 
 elif not compare_ready:
-    st.info("Upload a comparison CSV file or choose a different comparison option.")
+    if compare_source == COMPARE_HISTORY:
+        st.info("Choose a previous run with a saved input snapshot, or choose a different comparison option.")
+    else:
+        st.info("Upload a comparison CSV file or choose a different comparison option.")
 
 elif run_analysis:
     if input_source == INPUT_SAMPLE:
@@ -472,6 +646,12 @@ elif run_analysis:
 
     elif compare_source == COMPARE_UPLOAD:
         compare_path = save_uploaded_file(compare_file, "dashboard_compare.csv")
+
+    elif compare_source == COMPARE_HISTORY:
+        compare_path = Path(selected_previous_run["input_snapshot_path"])
+
+        if not compare_path.is_absolute():
+            compare_path = BASE_DIR / compare_path
 
     dashboard_rules = {
         "patient_overdue_days": patient_overdue_days,
@@ -517,7 +697,7 @@ if results is not None:
             "Charts",
             "Action Worklist",
             "Validation",
-            "Downloads"
+            "Downloads",
         ],
         default="Executive Summary",
         label_visibility="collapsed",
