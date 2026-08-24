@@ -10,6 +10,7 @@ sys.path.append(str(SRC_DIR))
 from path_utils import ensure_path_inside_directory
 from workflow import run_revenue_leak_analysis
 from run_history import list_run_history
+from export_utils import build_zip_bytes, list_files_in_directory
 
 UPLOAD_DIR = BASE_DIR / "output" / "dashboard_uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -59,6 +60,32 @@ def display_download_button(file_path, label=None):
             mime=get_mime_type(file_path),
             key=f"download_{file_path.name}"
         )
+
+def display_run_zip_download_button(run_dir, run_id, key_prefix):
+    run_dir = Path(run_dir)
+
+    if not run_dir.exists():
+        st.warning("Run folder was not found.")
+        return
+
+    run_files = list_files_in_directory(run_dir)
+
+    if not run_files:
+        st.info("No files are available to export.")
+        return
+
+    zip_bytes = build_zip_bytes(
+        run_files,
+        root_dir=run_dir
+    )
+
+    st.download_button(
+        label="Download Full Run ZIP",
+        data=zip_bytes,
+        file_name=f"{run_id}.zip",
+        mime="application/zip",
+        key=f"{key_prefix}_{run_id}"
+    )
 
 CATEGORY_LABELS = {
     "balances_overdue_past_60_days": "Patient balances overdue 60 days",
@@ -402,6 +429,14 @@ def render_run_history():
     if not run_dir.exists():
         st.warning("Run folder was not found.")
         return
+
+    display_run_zip_download_button(
+        run_dir=run_dir,
+        run_id=selected_run_id,
+        key_prefix="download_history_run_zip"
+    )
+
+    st.divider()
 
     for file_path in sorted(run_dir.iterdir()):
         if file_path.is_file():
@@ -1052,6 +1087,15 @@ if results is not None:
     elif selected_view == "Downloads":
 
         st.subheader("Downloads")
+
+        if results.get("run_dir") and results.get("run_id"):
+            display_run_zip_download_button(
+                run_dir=results["run_dir"],
+                run_id=results["run_id"],
+                key_prefix="download_current_run_zip"
+            )
+
+        st.divider()
 
         downloadable_paths = []
 

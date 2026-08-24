@@ -43,6 +43,7 @@ Revenue Leak Detector is designed to help identify dental claims and patient bal
 - Saved input snapshots for reproducible historical comparisons
 - Previous-run comparison option in the dashboard
 - Run History view for reviewing and downloading past reports
+- Export-all ZIP download for current and historical analysis runs
 
 
 ## Local Dashboard
@@ -333,6 +334,8 @@ A typical run folder may include:
 The local dashboard provides download buttons for the current run’s generated reports, including category-specific CSV reports, the combined report, validation report, executive summary, and run metadata file when available.
 
 The dashboard also includes a Run History view where previous runs can be reviewed, searched, opened, and downloaded.
+
+The dashboard can also export an entire run folder as a ZIP file for easier sharing or archival.
 
 See [`docs/example_executive_summary.md`](docs/example_executive_summary.md) for an example executive summary.
 
